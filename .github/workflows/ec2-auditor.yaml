@@ -1,0 +1,45 @@
+name: EC2 Auditor
+
+on: 
+  workflow_dispatch
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  audit-ec2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::221717898536:role/gh-actions-ec2-auditor
+          aws-region: us-east-1
+  
+      - name: Audit for untagged EC2 instances
+        run: |
+          set -euo pipefail
+          UNTAGGED=0
+
+          while read -r instance_id tag; do
+              if [[ "$tag" == "None" || -z "$tag" ]]; then
+                  echo "InstanceID '$instance_id' is untagged"
+                  ((UNTAGGED++))
+              fi
+          done< <(aws ec2 describe-instances \
+                      --query "Reservations[].Instances[].{InstanceId: InstanceId, Tags: Tags[].Value | [0]}" \
+                      --output text)
+
+          if ((UNTAGGED > 0)); then
+              echo "Found $UNTAGGED Untagged resources" >&2
+              exit 1
+          else
+              echo "All EC2 are compliant."
+              exit 0    
+          fi
+
+
