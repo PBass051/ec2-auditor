@@ -1,7 +1,11 @@
 name: EC2 Auditor
 
-on: 
-  workflow_dispatch
+on:
+  push:
+    branches:
+      - main
+
+  workflow_dispatch:
 
 permissions:
   id-token: write
