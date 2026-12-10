@@ -18,14 +18,6 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Inspect OIDC JWT payload
-        run: |
-          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
-          PAYLOAD=$(echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null)
-          echo "$PAYLOAD" | jq '{iss, aud, sub, repository, ref}'
-    
-
       - name: Configure AWS credentials via OIDC
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -38,6 +30,11 @@ jobs:
           UNTAGGED=0
 
           while read -r instance_id tag; do
+              if [[ "$instance_id" == "None" || -z "$instance_id" ]]; then
+                  echo "No Instances Found" >&2
+                  exit 1
+              fi
+
               if [[ "$tag" == "None" || -z "$tag" ]]; then
                   echo "InstanceID '$instance_id' is untagged"
                   ((UNTAGGED++))
