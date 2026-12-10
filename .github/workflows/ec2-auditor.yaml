@@ -28,13 +28,11 @@ jobs:
         run: |
           set -euo pipefail
           UNTAGGED=0
+          CHECKED=0
 
           while read -r instance_id tag; do
-              if [[ "$instance_id" == "None" || -z "$instance_id" ]]; then
-                  echo "No Instances Found" >&2
-                  exit 1
-              fi
-
+              [[ "$instance_id" == "None" || -z "$instance_id" ]] && continue
+              ((CHECKED++))
               if [[ "$tag" == "None" || -z "$tag" ]]; then
                   echo "InstanceID '$instance_id' is untagged"
                   ((UNTAGGED++))
@@ -42,6 +40,10 @@ jobs:
           done< <(aws ec2 describe-instances \
                       --query "Reservations[].Instances[].{InstanceId: InstanceId, Tags: Tags[].Value | [0]}" \
                       --output text)
+          if ((CHECKED == 0)); then 
+              echo "No instances found to audit" >&2
+              exit 1
+          fi
 
           if ((UNTAGGED > 0)); then
               echo "Found $UNTAGGED Untagged resources" >&2
